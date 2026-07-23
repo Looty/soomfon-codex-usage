@@ -1,0 +1,26 @@
+{
+  "Actions": [
+    {
+      "Icon": "images/icon",
+      "Name": "Codex Usage",
+      "States": [{ "Image": "images/icon" }],
+      "Controllers": ["Keypad", "Information"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Tooltip": "Rotates: 5h left %, 7d left %, reset countdown. Press to advance manually.",
+      "UUID": "com.soomfoncodexusage.weekly"
+    }
+  ],
+  "SDKVersion": 1,
+  "Author": "soomfon-codex-usage contributors",
+  "Name": "Codex Usage",
+  "Icon": "images/icon",
+  "CategoryIcon": "images/icon",
+  "Category": "Codex Usage",
+  "Description": "Shows Codex (ChatGPT plan) usage on a button",
+  "CodePathWin": "plugin/index.js",
+  "Nodejs": { "Version": "20" },
+  "Version": "1.0.2",
+  "OS": [{ "Platform": "windows", "MinimumVersion": "7" }],
+  "Software": { "MinimumVersion": "2.9" }
+}
