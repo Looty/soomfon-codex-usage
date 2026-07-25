@@ -1,5 +1,6 @@
 node_modules/
 *.log
+**/plugin/log.txt
 **/images/rendered.png
 rate-limit-cache.json
 Thumbs.db

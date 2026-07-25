@@ -22,11 +22,13 @@ const POWERSHELL = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32'
 function resolveCodexBin() {
   if (process.env.CODEX_BIN) return process.env.CODEX_BIN;
 
-  // Codex Desktop installs the CLI it uses itself beneath LocalAppData. This
-  // is the preferred binary: unlike a separately installed npm CLI, it shares
-  // the user's Desktop authentication and is updated with the app.
+  // Codex Desktop installs the CLI it uses itself beneath LocalAppData. Prefer
+  // its stable entry point: versioned directories may be removed on an update
+  // while this plugin process is still running.
   const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const desktopBinRoot = path.join(localAppData, 'OpenAI', 'Codex', 'bin');
+  const desktopBin = path.join(desktopBinRoot, 'codex.exe');
+  if (fs.existsSync(desktopBin)) return desktopBin;
   try {
     const desktopBins = fs.readdirSync(desktopBinRoot)
       .sort()
@@ -65,8 +67,6 @@ function resolveCodexBin() {
   );
   return fs.existsSync(npmCodex) ? npmCodex : 'codex';
 }
-
-const CODEX_BIN = resolveCodexBin();
 
 function readCache() {
   return JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
@@ -114,9 +114,9 @@ function selectWindows(result) {
   return { fiveHour, sevenDay };
 }
 
-function readRateLimitsFromCodex() {
+function readRateLimitsFromCodex(executable) {
   return new Promise((resolve, reject) => {
-    log(`usage refresh: starting ${CODEX_BIN}`);
+    log(`usage refresh: starting ${executable}`);
     let settled = false;
     let stdout = '';
     const finish = (error, result) => {
@@ -128,13 +128,17 @@ function readRateLimitsFromCodex() {
     };
     let child;
     try {
-      child = spawn(CODEX_BIN, ['app-server', '--listen', 'stdio://'], { windowsHide: true });
+      child = spawn(executable, ['app-server', '--listen', 'stdio://'], { windowsHide: true });
     } catch (error) {
       reject(error);
       return;
     }
     const timeout = setTimeout(() => finish(new Error('Codex usage request timed out')), 15_000);
-    child.on('error', (error) => finish(new Error(`could not start ${CODEX_BIN}: ${error.message}`)));
+    child.on('error', (error) => {
+      const startError = new Error(`could not start ${executable}: ${error.message}`);
+      startError.code = error.code;
+      finish(startError);
+    });
     child.on('exit', (code, signal) => {
       if (!settled) finish(new Error(`Codex app-server exited before responding (code=${code}, signal=${signal})`));
     });
@@ -170,7 +174,20 @@ function readRateLimitsFromCodex() {
 }
 
 async function refreshCache() {
-  const windows = selectWindows(await readRateLimitsFromCodex());
+  const executable = resolveCodexBin();
+  let rateLimits;
+  try {
+    rateLimits = await readRateLimitsFromCodex(executable);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+
+    const retryExecutable = resolveCodexBin();
+    if (retryExecutable === executable) throw error;
+    log(`usage refresh: retrying with ${retryExecutable}`);
+    rateLimits = await readRateLimitsFromCodex(retryExecutable);
+  }
+
+  const windows = selectWindows(rateLimits);
   writeCache({
     generatedAt: Math.floor(Date.now() / 1000),
     fiveHourLeftPct: windows.fiveHour.left,
