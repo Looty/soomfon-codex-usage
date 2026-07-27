@@ -203,6 +203,11 @@ function isStale(cache) {
 
 function formatCountdown(seconds) {
   const hours = Math.floor(seconds / 3600);
+  if (seconds > 24 * 3600) {
+    const days = Math.floor(hours / 24);
+    return `${days}d ${hours % 24}h`;
+  }
+
   const minutes = Math.floor((seconds % 3600) / 60);
   return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
