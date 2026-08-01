@@ -212,15 +212,36 @@ function formatCountdown(seconds) {
   return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
 
-const SLIDES = [
-  { label: '5H LEFT', value: (cache) => `${Number(cache.fiveHourLeftPct).toFixed(0)}%${isStale(cache) ? '*' : ''}` },
-  { label: '7D LEFT', value: (cache) => `${Number(cache.sevenDayLeftPct).toFixed(0)}%${isStale(cache) ? '*' : ''}` },
-  { label: 'RESET IN', value: (cache) => {
+const fiveHourSlide = {
+  label: '5H LEFT',
+  value: (cache) => `${Number(cache.fiveHourLeftPct).toFixed(0)}%${isStale(cache) ? '*' : ''}`,
+};
+const sevenDaySlide = {
+  label: '7D LEFT',
+  value: (cache) => `${Number(cache.sevenDayLeftPct).toFixed(0)}%${isStale(cache) ? '*' : ''}`,
+};
+const resetSlide = {
+  label: 'RESET IN',
+  value: (cache) => {
     const reset = Math.min(...[cache.fiveHourResetsAt, cache.sevenDayResetsAt].map(Number).filter(Number.isFinite));
     if (!Number.isFinite(reset)) throw new Error('no reset timestamps');
     const seconds = reset - Math.floor(Date.now() / 1000);
     return seconds <= 0 ? (isStale(cache) ? 'stale' : 'now') : formatCountdown(seconds);
-  } },
+  },
+};
+
+// Weight the five-hour window at 80% while keeping the other views available.
+const SLIDES = [
+  fiveHourSlide,
+  fiveHourSlide,
+  fiveHourSlide,
+  fiveHourSlide,
+  sevenDaySlide,
+  fiveHourSlide,
+  fiveHourSlide,
+  fiveHourSlide,
+  fiveHourSlide,
+  resetSlide,
 ];
 
 function renderImage(label, value) {

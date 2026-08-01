@@ -5,8 +5,9 @@ on a key of a [Soomfon Stream Controller](https://soomfon.com/products/soomfon-s
 (or any device running the compatible Soomfon/HotSpot/Mirabox Stream Controller
 software).
 
-The key rotates through three slides every five minutes, or immediately when
-pressed:
+The key rotates through a weighted ten-slot sequence every five minutes, or
+immediately when pressed. The 5h view occupies eight slots (80% of the cycle),
+while the 7d and reset views occupy one slot each:
 
 | 5h left | 7d left | reset countdown |
 | --- | --- | --- |
