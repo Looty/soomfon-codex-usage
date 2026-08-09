@@ -9,9 +9,9 @@ const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32'
 fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
 
 for (const [file, label, value] of [
-  ['demo-5h.png', '5H LEFT', '68%'],
   ['demo-7d.png', '7D LEFT', '42%'],
   ['demo-reset.png', 'RESET IN', '3h 12m'],
+  ['demo-tokens.png', 'TOKENS TOTAL', '2B'],
 ]) {
   const output = path.join(root, 'docs', file);
   const result = spawnSync(powershell, [

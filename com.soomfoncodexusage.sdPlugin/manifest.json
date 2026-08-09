@@ -7,7 +7,7 @@
       "Controllers": ["Keypad", "Information"],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
-      "Tooltip": "Rotates: 5h left %, 7d left %, reset countdown. Press to advance manually.",
+      "Tooltip": "Rotates: 7d left %, reset countdown, lifetime tokens. Press to advance manually.",
       "UUID": "com.soomfoncodexusage.weekly"
     }
   ],
@@ -20,7 +20,7 @@
   "Description": "Shows Codex (ChatGPT plan) usage on a button",
   "CodePathWin": "plugin/index.js",
   "Nodejs": { "Version": "20" },
-  "Version": "1.0.2",
+  "Version": "1.0.3",
   "OS": [{ "Platform": "windows", "MinimumVersion": "7" }],
   "Software": { "MinimumVersion": "2.9" }
 }

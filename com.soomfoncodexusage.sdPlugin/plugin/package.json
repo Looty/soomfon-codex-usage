@@ -1,6 +1,6 @@
 {
   "name": "soomfon-codex-usage-plugin",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "private": true,
   "description": "StreamDock plugin backend: renders Codex rate-limit usage onto the key image.",
   "main": "index.js",

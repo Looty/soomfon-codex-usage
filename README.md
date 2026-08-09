@@ -5,26 +5,27 @@ on a key of a [Soomfon Stream Controller](https://soomfon.com/products/soomfon-s
 (or any device running the compatible Soomfon/HotSpot/Mirabox Stream Controller
 software).
 
-The key rotates through a weighted ten-slot sequence every five minutes, or
-immediately when pressed. The 5h view occupies eight slots (80% of the cycle),
-while the 7d and reset views occupy one slot each:
+The key rotates through three views every five minutes, or immediately when
+pressed:
 
-| 5h left | 7d left | reset countdown |
+| 7d left | reset countdown | tokens total |
 | --- | --- | --- |
-| ![5h left demo](docs/demo-5h.png) | ![7d left demo](docs/demo-7d.png) | ![reset countdown demo](docs/demo-reset.png) |
+| ![7d left demo](docs/demo-7d.png) | ![reset countdown demo](docs/demo-reset.png) | ![tokens total demo](docs/demo-tokens.png) |
 
-- **5H LEFT** — remaining percentage in Codex's five-hour window
 - **7D LEFT** — remaining percentage in Codex's weekly window
-- **RESET IN** — countdown to the soonest reset
+- **RESET IN** — countdown to the weekly reset
+- **TOKENS TOTAL** — lifetime token total, matching the Codex usage page
 
 ## How it works
 
 The plugin runs the installed `codex` CLI's local app server and asks it for
-`account/rateLimits/read`. The CLI uses your existing Codex/ChatGPT login, so
-the plugin never reads your credentials or needs an API key. A successful
-response is cached in `%LOCALAPPDATA%\soomfon-codex-usage\rate-limit-cache.json`;
-if a refresh fails, the most recent reading remains available and is marked
-stale after fifteen minutes.
+`account/rateLimits/read` and `account/usage/read`. The second endpoint supplies
+the account token-activity total that Codex displays in its Usage page. The CLI
+uses your existing Codex/ChatGPT login, so the plugin never reads your
+credentials or needs an API key. A successful response is cached in
+`%LOCALAPPDATA%\soomfon-codex-usage\rate-limit-cache.json`; if a refresh fails,
+the most recent reading remains available and is marked stale after fifteen
+minutes.
 
 The controller key has no native small-text layout worth trusting, so the
 plugin renders the slide into the image and pushes it with `setImage`.

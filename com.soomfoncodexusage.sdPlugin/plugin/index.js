@@ -22,20 +22,21 @@ const POWERSHELL = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32'
 function resolveCodexBin() {
   if (process.env.CODEX_BIN) return process.env.CODEX_BIN;
 
-  // Codex Desktop installs the CLI it uses itself beneath LocalAppData. Prefer
-  // its stable entry point: versioned directories may be removed on an update
-  // while this plugin process is still running.
+  // Codex Desktop installs versioned CLIs beneath LocalAppData. The unversioned
+  // entry point can lag behind the Desktop app after an update, so prefer the
+  // most recently installed version that exposes the current account API.
   const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   const desktopBinRoot = path.join(localAppData, 'OpenAI', 'Codex', 'bin');
   const desktopBin = path.join(desktopBinRoot, 'codex.exe');
-  if (fs.existsSync(desktopBin)) return desktopBin;
   try {
     const desktopBins = fs.readdirSync(desktopBinRoot)
-      .sort()
-      .reverse()
-      .map((name) => path.join(desktopBinRoot, name, 'codex.exe'));
-    for (const executable of desktopBins) if (fs.existsSync(executable)) return executable;
+      .map((name) => path.join(desktopBinRoot, name, 'codex.exe'))
+      .filter((executable) => fs.existsSync(executable))
+      .map((executable) => ({ executable, modifiedAt: fs.statSync(executable).mtimeMs }))
+      .sort((a, b) => b.modifiedAt - a.modifiedAt);
+    if (desktopBins.length) return desktopBins[0].executable;
   } catch {}
+  if (fs.existsSync(desktopBin)) return desktopBin;
 
   const programFiles = process.env.ProgramFiles || 'C:\\Program Files';
   const windowsApps = path.join(programFiles, 'WindowsApps');
@@ -114,11 +115,13 @@ function selectWindows(result) {
   return { fiveHour, sevenDay };
 }
 
-function readRateLimitsFromCodex(executable) {
+function readAccountUsageFromCodex(executable) {
   return new Promise((resolve, reject) => {
     log(`usage refresh: starting ${executable}`);
     let settled = false;
     let stdout = '';
+    let rateLimits;
+    let tokenUsage;
     const finish = (error, result) => {
       if (settled) return;
       settled = true;
@@ -152,15 +155,26 @@ function readRateLimitsFromCodex(executable) {
         let message;
         try { message = JSON.parse(line); } catch { continue; }
         if (message.id === 1) {
-          log('usage refresh: initialized; requesting rate limits');
+          log('usage refresh: initialized; requesting account usage');
           // This notification completes the app-server handshake. Recent
           // Codex builds may defer normal RPC handling until it arrives.
           child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'initialized', params: {} }) + '\n');
           child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'account/rateLimits/read', params: {} }) + '\n');
+          child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'account/usage/read', params: null }) + '\n');
         } else if (message.id === 2) {
           log('usage refresh: received rate-limit response');
           if (message.error) finish(new Error(message.error.message || 'Codex usage request failed'));
-          else finish(null, message.result);
+          else {
+            rateLimits = message.result;
+            if (tokenUsage !== undefined) finish(null, { rateLimits, tokenUsage });
+          }
+        } else if (message.id === 3) {
+          log('usage refresh: received token-activity response');
+          if (message.error) finish(new Error(message.error.message || 'Codex token-activity request failed'));
+          else {
+            tokenUsage = message.result;
+            if (rateLimits !== undefined) finish(null, { rateLimits, tokenUsage });
+          }
         }
       }
     });
@@ -168,32 +182,35 @@ function readRateLimitsFromCodex(executable) {
       jsonrpc: '2.0',
       id: 1,
       method: 'initialize',
-      params: { clientInfo: { name: 'soomfon-codex-usage', version: '1.0.0' }, capabilities: {} },
+      params: { clientInfo: { name: 'soomfon-codex-usage', version: '1.0.3' }, capabilities: {} },
     }) + '\n');
   });
 }
 
 async function refreshCache() {
   const executable = resolveCodexBin();
-  let rateLimits;
+  let accountUsage;
   try {
-    rateLimits = await readRateLimitsFromCodex(executable);
+    accountUsage = await readAccountUsageFromCodex(executable);
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
 
     const retryExecutable = resolveCodexBin();
     if (retryExecutable === executable) throw error;
     log(`usage refresh: retrying with ${retryExecutable}`);
-    rateLimits = await readRateLimitsFromCodex(retryExecutable);
+    accountUsage = await readAccountUsageFromCodex(retryExecutable);
   }
 
-  const windows = selectWindows(rateLimits);
+  const windows = selectWindows(accountUsage.rateLimits);
+  const lifetimeTokens = findLifetimeTokens(accountUsage.tokenUsage);
+  if (lifetimeTokens === undefined) throw new Error('no lifetime token total in account usage response');
   writeCache({
     generatedAt: Math.floor(Date.now() / 1000),
     fiveHourLeftPct: windows.fiveHour.left,
     sevenDayLeftPct: windows.sevenDay.left,
     fiveHourResetsAt: windows.fiveHour.reset,
     sevenDayResetsAt: windows.sevenDay.reset,
+    lifetimeTokens,
   });
 }
 
@@ -212,10 +229,19 @@ function formatCountdown(seconds) {
   return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
 
-const fiveHourSlide = {
-  label: '5H LEFT',
-  value: (cache) => `${Number(cache.fiveHourLeftPct).toFixed(0)}%${isStale(cache) ? '*' : ''}`,
-};
+function findLifetimeTokens(value, depth = 0) {
+  if (!value || typeof value !== 'object' || depth > 4) return undefined;
+  const direct = field(value, 'lifetimeTokens', 'lifetimeTokenCount', 'totalTokens', 'totalTokenCount', 'tokensTotal');
+  if (Number.isFinite(Number(direct)) && Number(direct) >= 0) return Number(direct);
+  for (const [key, child] of Object.entries(value)) {
+    // Daily buckets are a breakdown, not the account total shown by Codex.
+    if (/^(daily|buckets|activity|days)/i.test(key)) continue;
+    const total = findLifetimeTokens(child, depth + 1);
+    if (total !== undefined) return total;
+  }
+  return undefined;
+}
+
 const sevenDaySlide = {
   label: '7D LEFT',
   value: (cache) => `${Number(cache.sevenDayLeftPct).toFixed(0)}%${isStale(cache) ? '*' : ''}`,
@@ -223,25 +249,38 @@ const sevenDaySlide = {
 const resetSlide = {
   label: 'RESET IN',
   value: (cache) => {
-    const reset = Math.min(...[cache.fiveHourResetsAt, cache.sevenDayResetsAt].map(Number).filter(Number.isFinite));
+    const reset = Number(cache.sevenDayResetsAt);
     if (!Number.isFinite(reset)) throw new Error('no reset timestamps');
     const seconds = reset - Math.floor(Date.now() / 1000);
     return seconds <= 0 ? (isStale(cache) ? 'stale' : 'now') : formatCountdown(seconds);
   },
 };
 
-// Weight the five-hour window at 80% while keeping the other views available.
+function formatTokens(tokens) {
+  if (!Number.isFinite(tokens) || tokens < 0) return 'N/A';
+  const n = Math.round(tokens);
+  if (n >= 1e9) {
+    const scaled = Math.round((n / 1e9) * 10) / 10;
+    return `${scaled % 1 === 0 ? Math.round(scaled) : scaled}B`;
+  }
+  const millions = Math.round(n / 1e6);
+  if (millions >= 1000) return '1B';
+  if (n >= 1e6) return `${millions}M`;
+  const thousands = Math.round(n / 1e3);
+  if (thousands >= 1000) return '1M';
+  if (n >= 1e3) return `${thousands}K`;
+  return `${n}`;
+}
+
+const tokensSlide = {
+  label: 'TOKENS TOTAL',
+  value: (cache) => `${formatTokens(Number(cache.lifetimeTokens))}${isStale(cache) ? '*' : ''}`,
+};
+
 const SLIDES = [
-  fiveHourSlide,
-  fiveHourSlide,
-  fiveHourSlide,
-  fiveHourSlide,
   sevenDaySlide,
-  fiveHourSlide,
-  fiveHourSlide,
-  fiveHourSlide,
-  fiveHourSlide,
   resetSlide,
+  tokensSlide,
 ];
 
 function renderImage(label, value) {
