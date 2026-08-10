@@ -11,7 +11,7 @@ fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
 for (const [file, label, value] of [
   ['demo-7d.png', '7D LEFT', '42%'],
   ['demo-reset.png', 'RESET IN', '3h 12m'],
-  ['demo-tokens.png', 'TOKENS TOTAL', '2B'],
+  ['demo-tokens.png', 'TOKENS ALL', '2018M'],
 ]) {
   const output = path.join(root, 'docs', file);
   const result = spawnSync(powershell, [

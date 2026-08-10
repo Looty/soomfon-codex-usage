@@ -8,13 +8,13 @@ software).
 The key rotates through three views every five minutes, or immediately when
 pressed:
 
-| 7d left | reset countdown | tokens total |
+| 7d left | reset countdown | tokens all |
 | --- | --- | --- |
 | ![7d left demo](docs/demo-7d.png) | ![reset countdown demo](docs/demo-reset.png) | ![tokens total demo](docs/demo-tokens.png) |
 
 - **7D LEFT** — remaining percentage in Codex's weekly window
 - **RESET IN** — countdown to the weekly reset
-- **TOKENS TOTAL** — lifetime token total, matching the Codex usage page
+- **TOKENS ALL** — lifetime token total in millions, matching the Codex usage page
 
 ## How it works
 

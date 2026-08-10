@@ -258,22 +258,11 @@ const resetSlide = {
 
 function formatTokens(tokens) {
   if (!Number.isFinite(tokens) || tokens < 0) return 'N/A';
-  const n = Math.round(tokens);
-  if (n >= 1e9) {
-    const scaled = Math.round((n / 1e9) * 10) / 10;
-    return `${scaled % 1 === 0 ? Math.round(scaled) : scaled}B`;
-  }
-  const millions = Math.round(n / 1e6);
-  if (millions >= 1000) return '1B';
-  if (n >= 1e6) return `${millions}M`;
-  const thousands = Math.round(n / 1e3);
-  if (thousands >= 1000) return '1M';
-  if (n >= 1e3) return `${thousands}K`;
-  return `${n}`;
+  return `${Math.round(tokens / 1e6)}M`;
 }
 
 const tokensSlide = {
-  label: 'TOKENS TOTAL',
+  label: 'TOKENS ALL',
   value: (cache) => `${formatTokens(Number(cache.lifetimeTokens))}${isStale(cache) ? '*' : ''}`,
 };
 

@@ -28,18 +28,7 @@ $bandH = $bmp.Height * 0.46
 $labelBand = New-Object System.Drawing.RectangleF 0, ($bandH * 0.06), $bmp.Width, ($bandH * 0.34)
 $valueBand = New-Object System.Drawing.RectangleF 0, ($bandH * 0.36), $bmp.Width, ($bandH * 0.64)
 
-if ($Label.Length -gt 10) {
-  # Preserve DeepSeek's 15px label size while tightening only the width of
-  # the long TOKENS TOTAL label enough to retain its full text on a 144px key.
-  $labelState = $g.Save()
-  $g.TranslateTransform($bmp.Width / 2, 0)
-  $g.ScaleTransform(0.78, 1)
-  $g.TranslateTransform(-$bmp.Width / 2, 0)
-  $g.DrawString($Label, $labelFont, $labelBrush, $labelBand, $fmt)
-  $g.Restore($labelState)
-} else {
-  $g.DrawString($Label, $labelFont, $labelBrush, $labelBand, $fmt)
-}
+$g.DrawString($Label, $labelFont, $labelBrush, $labelBand, $fmt)
 $g.DrawString($Value, $valueFont, $valueBrush, $valueBand, $fmt)
 
 $bmp.Save($OutPath, [System.Drawing.Imaging.ImageFormat]::Png)
